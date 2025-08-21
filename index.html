@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Calculadora de Préstamo garantizado con BTC</title>
+  <style>
+    :root{
+      --blue-900:#0f172a; --blue-700:#1d4ed8; --blue-600:#2563eb; --blue-100:#e2e8f0;
+      --green-600:#10b981; --green-700:#059669; --muted:#64748b; --danger:#ef4444; --card:#ffffff;
+    }
+    *{box-sizing:border-box}
+    body{font-family:system-ui,Segoe UI,Roboto,Arial; margin:0; padding:24px; color:#0f172a;
+      background:linear-gradient(180deg,#f8fafc 0%,#eef2ff 100%)}
+    .container{max-width:1100px;margin:0 auto}
+    h1{margin:0 0 8px; text-align:center; color:var(--blue-700)}
+    .subtitle{margin:0 0 24px; text-align:center; color:var(--muted)}
+    .grid{display:grid; gap:16px; grid-template-columns:1fr}
+    @media(min-width:960px){.grid{grid-template-columns:1.1fr .9fr}}
+    .card{background:var(--card); border:1px solid var(--blue-100); border-radius:16px; padding:16px; box-shadow:0 8px 24px rgba(2,6,23,.06)}
+    .section{font-weight:700; color:var(--blue-700); margin:0 0 12px}
+    label{font-size:14px; color:var(--muted); display:block; margin-bottom:6px}
+    input[type=text], input[disabled]{width:100%; padding:12px 14px; border:1px solid var(--blue-100); border-radius:12px; font-size:16px; outline:none; background:#fff; transition:border .2s, box-shadow .2s}
+    input:focus{border-color:var(--blue-600); box-shadow:0 0 0 3px rgba(37,99,235,.12)}
+    .row{display:grid; gap:12px; grid-template-columns:1fr}
+    @media(min-width:640px){.row{grid-template-columns:1fr 1fr}}
+    .tabs{display:flex; gap:8px; flex-wrap:wrap}
+    .tab{border:1px solid var(--blue-100); padding:8px 12px; border-radius:999px; background:#fff; cursor:pointer; font-weight:600}
+    .tab.active{background:var(--blue-600); color:#fff; border-color:transparent}
+    .btn{appearance:none; border:0; padding:12px 16px; border-radius:12px; font-weight:700; cursor:pointer; font-size:16px}
+    .btn-primary{background:var(--green-600); color:#fff}
+    .btn-primary:hover{background:var(--green-700)}
+    .btn-secondary{background:#e5f3ff; color:var(--blue-700)}
+    .btns{display:flex; gap:10px; flex-wrap:wrap}
+    .summary{display:grid; gap:10px; grid-template-columns:1fr}
+    @media(min-width:720px){.summary{grid-template-columns:1fr 1fr}}
+    .kv{display:flex; justify-content:space-between; align-items:center; gap:10px; padding:10px 12px; border:1px dashed var(--blue-100); border-radius:12px; background:#fafcff}
+    .kv .k{color:var(--muted); font-size:14px}
+    .kv .v{font-variant-numeric:tabular-nums; font-weight:700}
+    .risk{background:#fff1f2; color:#881337; border:1px solid #ffe4e6; border-radius:12px; padding:12px; font-size:14px; margin-top:12px}
+    .error{color:var(--danger); font-size:14px; margin-top:6px}
+    .timestamp{font-size:12px; color:var(--muted)}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Calculadora de Préstamo con BTC</h1>
+    <p class="subtitle">TNA fija 10%. Plazo 12 meses (bullet). Sin TEA.</p>
+
+    <div class="grid">
+      <!-- Entradas -->
+      <div class="card">
+        <h2 class="section">Entradas</h2>
+        <div class="row">
+          <div>
+            <label for="loan">Monto del préstamo (USD)</label>
+            <input id="loan" type="text" inputmode="decimal" placeholder="" autocomplete="off" />
+            <div class="error" id="loanErr" style="display:none"></div>
+          </div>
+          <div>
+            <label for="btcPrice">Precio BTC (USD/BTC)</label>
+            <input id="btcPrice" type="text" inputmode="decimal" placeholder="$60,000" autocomplete="off" />
+            <div style="display:flex; gap:10px; align-items:center; margin-top:8px">
+              <button class="btn btn-secondary" id="refresh">Actualizar precio</button>
+              <label style="display:flex; gap:6px; align-items:center"><input type="checkbox" id="auto"> Actualizar cada 60s</label>
+              <span class="timestamp" id="ts">Actualizado: —</span>
+            </div>
+            <div class="error" id="priceErr" style="display:none"></div>
+          </div>
+        </div>
+
+        <div style="margin-top:14px">
+          <label>LTV inicial</label>
+          <div id="ltvTabs" class="tabs" role="tablist" aria-label="LTV"></div>
+        </div>
+
+        <div style="margin-top:14px">
+          <label>Periodicidad de pago de intereses</label>
+          <div id="freqTabs" class="tabs" role="tablist" aria-label="Periodicidad"></div>
+        </div>
+
+        <div class="row" style="margin-top:14px">
+          <div>
+            <label for="term">Plazo</label>
+            <input id="term" type="text" value="12 meses" disabled />
+          </div>
+          <div>
+            <label for="tna">Tasa nominal anual</label>
+            <input id="tna" type="text" value="10%" disabled />
+          </div>
+        </div>
+
+        <div id="inputErr" class="error" style="display:none"></div>
+        <div class="btns" style="margin-top:16px">
+          <button class="btn btn-primary" id="calc">Calcular</button>
+          <button class="btn" id="clear">Limpiar</button>
+        </div>
+      </div>
+
+      <!-- Salidas -->
+      <div class="card">
+        <h2 class="section">Resumen</h2>
+        <div class="summary" id="summary"></div>
+        <div class="risk"><strong>Aviso de riesgo:</strong> La liquidación se gatilla si LTV ≥ 75%. El capital se paga al vencimiento; los intereses se pagan según periodicidad.</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ===== Utilidades de formato =====
+    const fmtUSD = (n)=> new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:2}).format(n||0);
+    const fmtBTC = (n)=> `${(n||0).toFixed(8)} BTC`;
+    const parseCurrency = (str)=>{ if(!str) return 0; const cleaned=String(str).replace(/[^0-9.\-]/g,''); const n=parseFloat(cleaned); return isNaN(n)?0:n; };
+
+    // Máscara en vivo para el monto del préstamo (símbolo $ y comas mientras escribe)
+    function liveCurrencyMask(input){
+      const selStart = input.selectionStart;
+      const before = input.value;
+      const raw = before.replace(/[^0-9.]/g,'');
+      if(raw === ''){ input.value=''; return; }
+      const hasDot = raw.includes('.');
+      const [intPart, decPart=''] = raw.split('.');
+      const intFormatted = new Intl.NumberFormat('en-US').format(Number(intPart));
+      const out = '$' + intFormatted + (hasDot ? '.' + decPart.slice(0,2) : '');
+      input.value = out;
+      // mantener el cursor en una posición razonable
+      const diff = out.length - before.length;
+      input.selectionStart = input.selectionEnd = Math.max(0,(selStart + diff));
+    }
+
+    // ===== Estado & DOM =====
+    const loanEl = document.getElementById('loan');
+    const btcPriceEl = document.getElementById('btcPrice');
+    const summaryEl = document.getElementById('summary');
+    const inputErr = document.getElementById('inputErr');
+    const priceErr = document.getElementById('priceErr');
+    const tsEl = document.getElementById('ts');
+
+    const ltvOptions = [50,45,40,35,30];
+    const freqOptions = [
+      {key:'al_desembolso', label:'Al desembolso'},
+      {key:'mensual', label:'Mensual'},
+      {key:'trimestral', label:'Trimestral'}
+    ];
+
+    const state = { ltv:50, freq:'mensual', auto:null };
+
+    // Tabs LTV
+    const ltvTabs = document.getElementById('ltvTabs');
+    ltvOptions.forEach(p=>{
+      const b=document.createElement('button'); b.type='button'; b.className='tab'+(p===state.ltv?' active':''); b.textContent=p+'%'; b.dataset.value=p;
+      b.addEventListener('click',()=>{ state.ltv=p; [...ltvTabs.children].forEach(c=>c.classList.remove('active')); b.classList.add('active'); });
+      ltvTabs.appendChild(b);
+    });
+
+    // Tabs Periodicidad
+    const freqTabs = document.getElementById('freqTabs');
+    freqOptions.forEach(opt=>{
+      const b=document.createElement('button'); b.type='button'; b.className='tab'+(opt.key===state.freq?' active':''); b.textContent=opt.label; b.dataset.value=opt.key;
+      b.addEventListener('click',()=>{ state.freq=opt.key; [...freqTabs.children].forEach(c=>c.classList.remove('active')); b.classList.add('active'); });
+      freqTabs.appendChild(b);
+    });
+
+    // Eventos de inputs
+    loanEl.addEventListener('input', ()=> liveCurrencyMask(loanEl));
+    loanEl.addEventListener('keydown', e=>{ if(e.key==='Enter') calc(); });
+    loanEl.addEventListener('blur', ()=>{ const n=parseCurrency(loanEl.value); loanEl.value = n? fmtUSD(n):''; });
+
+    btcPriceEl.addEventListener('blur', ()=>{ const n=parseCurrency(btcPriceEl.value); btcPriceEl.value = n? fmtUSD(n):''; });
+    btcPriceEl.addEventListener('focus', ()=>{ const n=parseCurrency(btcPriceEl.value); btcPriceEl.value = n? String(n):''; });
+    btcPriceEl.addEventListener('keydown', e=>{ if(e.key==='Enter') calc(); });
+
+    // Fetch precio BTC (CoinGecko)
+    async function fetchBTC(){
+      priceErr.style.display='none';
+      try{
+        const url='https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd';
+        const res = await fetch(url,{cache:'no-store'});
+        if(!res.ok) throw new Error('HTTP '+res.status);
+        const data = await res.json();
+        const price = data?.bitcoin?.usd;
+        if(typeof price !== 'number') throw new Error('Respuesta inválida');
+        btcPriceEl.value = fmtUSD(price);
+        tsEl.textContent = 'Actualizado: ' + new Date().toLocaleTimeString();
+      }catch(e){
+        priceErr.textContent = 'No se pudo obtener el precio de CoinGecko. Ingrésalo manualmente.';
+        priceErr.style.display='block';
+      }
+    }
+    document.getElementById('refresh').addEventListener('click', fetchBTC);
+
+    const autoChk = document.getElementById('auto');
+    autoChk.addEventListener('change', ()=>{
+      if(autoChk.checked){ state.auto && clearInterval(state.auto); state.auto=setInterval(fetchBTC,60000); }
+      else{ state.auto && clearInterval(state.auto); state.auto=null; }
+    });
+
+    // Cálculo principal (sin TEA)
+    function calc(){
+      inputErr.style.display='none';
+      const L = parseCurrency(loanEl.value);
+      const P = parseCurrency(btcPriceEl.value);
+      if(!(L>0) || !(P>0)){
+        inputErr.textContent = 'Ingrese un monto de préstamo y un precio de BTC válidos (> 0).';
+        inputErr.style.display='block';
+        return;
+      }
+      const tna = 0.10; // 10%
+      const D = 0.01 * L; // descuento por emisión
+      let cuotaTxt='—', neto=0;
+      if(state.freq==='al_desembolso'){
+        const I0 = tna * L; // interés de 12 meses cobrado upfront
+        neto = L - D - I0;
+      } else if(state.freq==='mensual'){
+        const cuota = (L * tna)/12; cuotaTxt = fmtUSD(cuota) + ' / mes'; neto = L - D;
+      } else {
+        const cuota = (L * tna)/4; cuotaTxt = fmtUSD(cuota) + ' / trimestre'; neto = L - D;
+      }
+      const ltvDec = state.ltv/100; const garantiaUSD = L/ltvDec; const garantiaBTC = garantiaUSD/P; const precioLiq = L / (0.75 * garantiaBTC);
+
+      const periodLabel = freqOptions.find(f=>f.key===state.freq)?.label||'';
+      const items = [
+        {k:'Monto solicitado', v: fmtUSD(L)},
+        {k:'Garantía BTC', v: fmtBTC(garantiaBTC)},
+        {k:'Garantía USD', v: fmtUSD(garantiaUSD)},
+        {k:'Descuento por emisión', v: fmtUSD(D)},
+        {k:'Tasa nominal anual', v: '10%'},
+        {k:'Periodicidad interés', v: periodLabel},
+        {k:'Cuota', v: cuotaTxt},
+        {k:'Monto neto a recibir', v: fmtUSD(neto)},
+        {k:'Valor BTC para liquidación', v: fmtUSD(precioLiq)}
+      ];
+      summaryEl.innerHTML = items.map(it=>`<div class=\"kv\"><span class=\"k\">${it.k}</span><span class=\"v\">${it.v}</span></div>`).join('');
+    }
+
+    // Limpiar
+    function clearAll(){
+      loanEl.value=''; btcPriceEl.value=''; summaryEl.innerHTML=''; inputErr.style.display='none'; priceErr.style.display='none';
+      state.ltv=50; state.freq='mensual';
+      [...document.getElementById('ltvTabs').children].forEach(c=>c.classList.toggle('active', c.textContent==='50%'));
+      [...document.getElementById('freqTabs').children].forEach(c=>c.classList.toggle('active', c.textContent==='Mensual'));
+    }
+
+    document.getElementById('calc').addEventListener('click', calc);
+    document.getElementById('clear').addEventListener('click', clearAll);
+
+    // Init: no precargar monto; sí fijar campos y traer precio
+    (function init(){
+      document.getElementById('term').value='12 meses';
+      document.getElementById('tna').value='10%';
+      fetchBTC();
+    })();
+  </script>
+</body>
+</html>
